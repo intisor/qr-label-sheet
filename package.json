@@ -1,0 +1,36 @@
+{
+  "name": "qr-label-sheet",
+  "version": "0.1.0",
+  "description": "Print-exact QR labels: millimetre-true SVG, or A4 sheets as hand-written PDF with no renderer.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "qr",
+    "label",
+    "pdf",
+    "a4",
+    "print",
+    "inventory"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "qrcode": ">=1.5.0"
+  },
+  "peerDependenciesMeta": {
+    "qrcode": {
+      "optional": true
+    }
+  }
+}

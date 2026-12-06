@@ -1,0 +1,105 @@
+# qr-label-sheet
+
+> Print-exact QR labels: millimetre-true SVG, or whole A4 sheets as a PDF written byte by
+> byte. No canvas, no headless browser, no raster step.
+
+Canonical machine-readable spec. Package: `qr-label-sheet` (npm). Entry: `src/index.js`.
+Peer dependency: `qrcode` (lazy, resolved on first render).
+
+## Install and import
+
+```bash
+npm i qr-label-sheet qrcode
+```
+
+```js
+import { renderLabelSVG, renderLabelPDF, renderLabelSheetPDF,
+         labelsPerSheet, resolvePreset, anchors, wrap, setQrCode,
+         PRESETS, A4, MM_PER_PT, escapePdfText } from 'qr-label-sheet';
+```
+
+## Label shape
+
+```ts
+type Label = {
+  url: string;      // required — QR payload
+  brand?: string;   // small bold line, top
+  title?: string;   // wraps to 2 lines with an ellipsis
+  code?: string;    // monospace, e.g. SKU
+  serial?: string;  // monospace grey, e.g. public id
+  note?: string;    // small grey, e.g. "Batch 42"
+};
+```
+
+Missing optional fields are omitted, not rendered empty. `url` missing throws.
+
+## API
+
+```ts
+renderLabelSVG(label: Label, preset?: Preset | string): string          // width/height in mm
+renderLabelPDF(label: Label, preset?: Preset | string): Buffer          // one label, A4 page
+renderLabelSheetPDF(labels: Label[], preset?, options?): Buffer         // 24 per A4 page
+labelsPerSheet(preset?): number
+resolvePreset(preset?): Preset
+anchors(preset?): { brand, title, code, serial, note, lineGap, textX, fontScale }
+wrap(text: string, width: number, lines: number): string[]
+setQrCode(impl): void                                                   // inject an encoder
+```
+
+Presets: `'50x30'` (50 × 30 mm, 3 × 8 on A4, 24/sheet) and `'63x38'` (63.5 × 38.1 mm, 2 × 7,
+14/sheet). Any key can be overridden by passing an object:
+
+```js
+renderLabelSheetPDF(labels, { widthMm: 70, heightMm: 36, columns: 2, rows: 7, qrMm: 30 });
+```
+
+Preset keys: `widthMm, heightMm, qrMm, marginMm, columns, rows, gapPt, titleChars`.
+
+## Geometry contract
+
+- All label sizes are millimetres in the SVG (`width="50mm"`), so it prints at true size.
+- In the PDF, 1 mm = `72 / 25.4` points, A4 = `595.28 × 841.89` pt, labels centred.
+- QR is error-correction level **Q**, 22 mm on the 50 × 30 preset.
+- No price is printed. Prices change; labels do not.
+- Text is base-14 Helvetica / Helvetica-Bold / Courier (`/F1`, `/F2`, `/F3`) with
+  WinAnsiEncoding, so no font file is embedded and no font licence applies.
+
+## PDF writer
+
+`src/pdf.js` is a ~90-line writer: one catalog, one page tree, three fonts, raw content
+streams, a correct xref table, `/Length` = latin-1 byte length of each stream. It is not a
+general PDF library — no outlines, transparency, CMYK or compression.
+
+If you extend it, keep these true or readers will reject the file:
+1. object ids dense and sorted in the xref;
+2. `xref` byte offsets measured in latin-1 bytes, not UTF-16 code units;
+3. `startxref` pointing at the `xref` keyword;
+4. stream `/Length` equal to the exact byte count between `stream\n` and `\nendstream`.
+
+## Gotchas an LLM usually gets wrong
+
+- Do not reach for `pdfkit`, `jspdf` or Puppeteer. The point is that the geometry is exact
+  and the dependency is one QR encoder.
+- Do not put `width="189"` in the SVG. Millimetres or the print scale is wrong.
+- Escaping: PDF strings need `\(`, `\)` and `\\`; SVG text needs `&amp;`, `&lt;`, `&gt;`.
+  These are different escapers — `escapePdfText` and `escapeXml` are not interchangeable.
+- Non-Latin-1 characters become `?` in the PDF; that is deliberate, so the stream cannot
+  corrupt. For Cyrillic, Arabic or CJK, embed a font or render the text as an image.
+- `qrcode` is a **peer**, resolved lazily. Importing the package in a browser costs nothing
+  until a render happens; call `setQrCode(...)` in Workers or bundlers without
+  `createRequire`.
+
+## Test
+
+```bash
+npm i qrcode
+npm test   # node --test, 19 assertions
+```
+
+The PDF tests parse the output back: header/EOF, every xref offset lands on its object,
+stream `/Length` matches bytes written, 24 labels fit one page, 25 spill to a second.
+Without `qrcode`, the rendering suites skip with an install hint instead of failing.
+
+## License
+
+MIT © 2026 Abdulawwal Intisor
