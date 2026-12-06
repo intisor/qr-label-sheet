@@ -1,0 +1,114 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Install the QR peer dependency
+        run: npm install --no-save qrcode
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.txt
+      - name: Fail if the rendering tests were skipped
+        run: |
+          if grep -q "skipped 0" test-output.txt; then
+            echo "all suites ran"
+          else
+            echo "a rendering suite was skipped even though qrcode is installed"
+            exit 1
+          fi
+
+  render:
+    name: render a real PDF and SVG
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save qrcode
+      - name: Render a two-page sheet
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            import { renderLabelSheetPDF, renderLabelSVG } from "./src/index.js";
+            const labels = Array.from({ length: 30 }, (_, i) => ({
+              url: `https://example.com/p/${i}`,
+              brand: "Acme",
+              title: "Recycled teak side table",
+              code: `SKU-${String(i).padStart(3, "0")}`,
+              serial: `pub_${i}`,
+              note: "Batch 42",
+            }));
+            writeFileSync("sheet.pdf", renderLabelSheetPDF(labels));
+            writeFileSync("label.svg", renderLabelSVG(labels[0]));
+          '
+      - name: Assert the PDF structure
+        run: |
+          python3 - <<'PY'
+          import re, struct
+          from pathlib import Path
+
+          pdf = Path('sheet.pdf').read_bytes()
+          text = pdf.decode('latin1')
+          assert text.startswith('%PDF-1.4'), 'missing header'
+          assert text.endswith('%%EOF\n'), 'missing trailer'
+          assert '/Count 2' in text, 'expected two pages for 30 labels'
+
+          # Every xref offset must land on its object.
+          start = int(re.search(r'startxref\n(\d+)\n', text).group(1))
+          assert text[start:start + 4] == 'xref', 'startxref does not point at the xref table'
+          table = text[start:]
+          count = int(re.search(r'xref\n0 (\d+)\n', table).group(1))
+          entries = re.search(r'xref\n0 \d+\n0000000000 65535 f \n(.*?)trailer', table, re.S).group(1).strip().split('\n')
+          assert len(entries) == count - 1, 'xref entry count mismatch'
+          for index, entry in enumerate(entries, start=1):
+              offset = int(entry[:10])
+              assert text[offset:offset + len(f'{index} 0 obj')] == f'{index} 0 obj', f'object {index} offset is wrong'
+
+          # Every declared stream length must match the bytes written.
+          for length, body in re.findall(r'<< /Length (\d+) >>\nstream\n(.*?)\nendstream', text, re.S):
+              assert len(body.encode('latin1')) == int(length), 'stream /Length mismatch'
+
+          svg = Path('label.svg').read_text(encoding='utf-8')
+          assert svg.startswith('<svg'), 'no SVG root'
+          assert 'width="50mm"' in svg, 'label is not sized in millimetres'
+          print(f'PDF {len(pdf)} bytes, {count - 1} objects, cross-references and stream lengths verified')
+          PY
+      - name: Upload the artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-labels
+          path: |
+            sheet.pdf
+            label.svg
+
+  pack:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm pack --dry-run
