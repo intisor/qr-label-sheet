@@ -57,7 +57,7 @@ jobs:
             const svg = renderLabelSVG(label);
             const pdf = renderLabelPDF(label);
             if (!svg.startsWith("<svg") || !svg.includes("50mm")) throw new Error("SVG shape changed");
-            if (pdf.subarray(0, 9).toString() !== "%PDF-1.4") throw new Error("PDF header changed");
+            if (pdf.toString("latin1", 0, 8) !== "%PDF-1.4") throw new Error("PDF header changed");
             console.log(`svg ${svg.length} bytes, pdf ${pdf.length} bytes`);
           '
 

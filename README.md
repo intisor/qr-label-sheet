@@ -125,3 +125,7 @@ against the bytes written, and confirm 24 labels fit one page while 25 spill ont
 ## License
 
 MIT © 2026 Abdulawwal Intisor
+
+---
+
+<sub>Built by **[INTItech.dev](https://intitech.dev)** — Intisor Abdulawwal</sub>

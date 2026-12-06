@@ -32,5 +32,17 @@
     "qrcode": {
       "optional": true
     }
+  },
+  "author": {
+    "name": "Intisor Abdulawwal",
+    "url": "https://intitech.dev"
+  },
+  "homepage": "https://github.com/intisor/qr-label-sheet#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/intisor/qr-label-sheet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/intisor/qr-label-sheet/issues"
   }
 }
