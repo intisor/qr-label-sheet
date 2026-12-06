@@ -1,6 +1,7 @@
 # qr-label-sheet
 
 <p>
+  <a href="https://github.com/intisor/qr-label-sheet/actions/workflows/test.yml"><img alt="tests" src="https://github.com/intisor/qr-label-sheet/actions/workflows/test.yml/badge.svg"></a>
   <img alt="platform" src="https://img.shields.io/badge/JavaScript-ESM-f7df1e?style=flat-square&labelColor=111">
   <img alt="dependencies" src="https://img.shields.io/badge/peer_dependency-1-blue?style=flat-square">
   <img alt="tests" src="https://img.shields.io/badge/tests-19_passing-2ea44f?style=flat-square">
